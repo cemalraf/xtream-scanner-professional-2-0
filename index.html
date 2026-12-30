@@ -1,18 +1,130 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><link rel="manifest" href="manifest.webmanifest"><title>XTREAM SCANNER PROFESSIONAL 2.1</title><style>
-:root{color-scheme:dark;--p:#121d30;--l:#26364f;--m:#9aabc3;--t:#edf4ff;--b:#4d9cff;--g:#43d6a0}*{box-sizing:border-box}body{margin:0;background:linear-gradient(150deg,#0b1220,#111d31);font:15px system-ui;color:var(--t)}main{max-width:900px;margin:auto;padding:22px 15px 55px}header{text-align:center}.panel{background:var(--p);border:1px solid var(--l);border-radius:15px;padding:17px;margin:14px 0}h1{font-size:30px}h2{font-size:18px}p,.hint{color:var(--m);line-height:1.5}textarea,input{width:100%;background:#0b1423;color:var(--t);border:1px solid var(--l);border-radius:9px;padding:12px;margin:6px 0 12px}textarea{min-height:100px}button{background:var(--b);color:#071426;border:0;border-radius:9px;padding:12px 16px;font-weight:bold;margin:5px}button.secondary{background:#263a56;color:var(--t)}button:disabled{opacity:.45}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{text-align:center;background:#0b1423;padding:12px;border-radius:10px}.stat strong{display:block;font-size:23px}.stat span{font-size:12px;color:var(--m)}.status{color:var(--m);min-height:22px}.item{padding:9px;border-bottom:1px solid var(--l);overflow-wrap:anywhere}.match{color:var(--g)}footer{text-align:center;color:var(--m);font-size:12px}
-</style></head><body><main><header><h1>XTREAM SCANNER</h1><p>PROFESSIONAL 2.1 · Açık kaynak domain envanteri</p></header>
-<section class="panel"><h2>1. Açık kaynak domain listeleri</h2><p>Herkese açık doğrudan TXT/metin dosyası bağlantılarını satır satır gir. Örnek: raw.githubusercontent.com/.../domains.txt</p><textarea id="sources" placeholder="https://raw.githubusercontent.com/.../domains.txt"></textarea><button id="scan">Açık kaynakları tara</button><div id="sourceStatus" class="status"></div><p class="hint">Yalnızca domain/host envanteri alınır. Kullanıcı adı, parola ve token toplanmaz. Kaynak erişimi CORS izinlerine bağlıdır.</p></section>
-<section class="panel"><h2>2. Yerel kaynak dosyası</h2><input id="file" type="file" accept=".txt,.m3u,.m3u8,.csv"><textarea id="source" placeholder="Kendi URL envanterini buraya yapıştır"></textarea></section>
-<section class="panel"><h2>3. Karşılaştırılacak domainler</h2><input id="domainFile" type="file" accept=".txt"><textarea id="domains" placeholder="ornek.com&#10;alt.ornek.net"></textarea><button id="analyze">Analiz et</button><div id="status" class="status"></div></section>
-<section class="panel"><h2>Sonuçlar</h2><div class="stats"><div class="stat"><strong id="total">0</strong><span>URL</span></div><div class="stat"><strong id="unique">0</strong><span>Benzersiz domain</span></div><div class="stat"><strong id="matched">0</strong><span>Eşleşme</span></div></div><button class="secondary" id="csv" disabled>CSV indir</button><button class="secondary" id="txt" disabled>TXT indir</button><div id="results"></div></section><footer>Yerel analiz · Hesap bilgileri toplanmaz.</footer></main>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XTREAM SCANNER PROFESSIONAL 2.1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#e5edf7;font-family:Arial;padding:20px}
+main{max-width:850px;margin:auto}
+h1{color:#38bdf8;font-size:25px}
+.box{background:#1e293b;padding:16px;border-radius:12px;margin:15px 0}
+textarea,input{width:100%;padding:12px;margin:8px 0;background:#0f172a;color:white;border:1px solid #475569;border-radius:7px}
+textarea{min-height:110px}
+button{background:#0284c7;color:white;border:0;padding:12px 17px;margin:5px;border-radius:7px;cursor:pointer}
+button:hover{background:#0369a1}
+#status{color:#fbbf24;white-space:pre-wrap}
+#results{white-space:pre-wrap;overflow-wrap:anywhere}
+small{color:#94a3b8}
+</style>
+</head>
+<body>
+<main>
+<h1>XTREAM SCANNER PROFESSIONAL 2.1</h1>
+<p>Açık kaynak domain envanteri ve yerel dosya tarayıcı</p>
+
+<div class="box">
+<h3>1. Yerel dosya tarama</h3>
+<input type="file" id="file" accept=".txt,.m3u,.m3u8,.csv">
+<button id="local">Dosyayı Tara</button>
+</div>
+
+<div class="box">
+<h3>2. Açık kaynak TXT bağlantıları</h3>
+<textarea id="sources" placeholder="Her satıra bir TXT bağlantısı girin">https://raw.githubusercontent.com/patr0nq/link/refs/heads/main/fullLink.txt</textarea>
+<button id="scan">Açık Kaynakları Tara</button>
+</div>
+
+<div class="box">
+<h3>3. Domain listesi</h3>
+<textarea id="domains" placeholder="Domainleri buraya yazın veya açık kaynaklardan yükleyin"></textarea>
+<button id="compare">Eşleştir</button>
+</div>
+
+<div class="box">
+<h3>Sonuçlar</h3>
+<div id="status">Hazır.</div>
+<p id="count"></p>
+<div id="results"></div>
+<button id="txt">TXT İndir</button>
+<button id="csv">CSV İndir</button>
+</div>
+</main>
+
 <script>
-const $=x=>document.getElementById(x);let rows=[];
-const domainLine=s=>{s=s.trim();if(!s||s[0]==='#')return null;try{if(/^https?:\\/\\//i.test(s))return new URL(s).hostname.toLowerCase();s=s.replace(/^\\*\\./,'').split(/[\\s,;\\/]/)[0].toLowerCase();return /^(?:[a-z0-9-]+\\.)+[a-z]{2,}$/i.test(s)?s:null}catch{return null}};
-$('scan').onclick=async()=>{let urls=[...new Set($('sources').value.split(/\\s+/).filter(Boolean))],all=[],ok=0,fail=0;$('scan').disabled=true;$('sourceStatus').textContent='Kaynaklar okunuyor…';for(let url of urls){try{let u=new URL(url);if(!['http:','https:'].includes(u.protocol))throw 0;let r=await fetch(u.href);if(!r.ok)throw 0;all.push(...(await r.text()).split(/\\r?\\n/).map(domainLine).filter(Boolean));ok++}catch{fail++}}all=[...new Set(all)];$('domains').value=[...new Set([...$('domains').value.split(/\\s+/).filter(Boolean),...all])].join('\\n');$('sourceStatus').textContent=ok+' kaynak okundu, '+fail+' kaynak açılamadı; '+all.length+' domain eklendi.';$('scan').disabled=false};
-async function fileText(id){return $(id).files[0]?await $(id).files[0].text():''}
-$('analyze').onclick=async()=>{let source=$('source').value+'\\n'+await fileText('file'),domainText=$('domains').value+'\\n'+await fileText('domainFile'),ds=[...new Set(domainText.split(/[\\s,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))],urls=source.match(/https?:\\/\\/[^\\s"'<>]+/gi)||[],m=new Map();for(let x of urls){try{let h=new URL(x.replace(/[),\\]}]+$/,'')).hostname.toLowerCase();if(!m.has(h))m.set(h,{host:h,match:ds.some(d=>h===d||h.endsWith('.'+d))})}catch{}}rows=[...m.values()];$('total').textContent=urls.length;$('unique').textContent=rows.length;$('matched').textContent=rows.filter(x=>x.match).length;$('results').innerHTML=rows.map(x=>'<div class="item '+(x.match?'match':'')+'">'+(x.match?'✓ ':'')+x.host+'</div>').join('')||'<div class="item">URL bulunamadı.</div>';$('csv').disabled=$('txt').disabled=!rows.length;$('status').textContent='Analiz tamamlandı.'};
-function dl(n,s,t){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([s],{type:t}));a.href=u;a.download=n;a.click();URL.revokeObjectURL(u)}
-$('csv').onclick=()=>dl('domains.csv','DOMAIN,ESLESME\\n'+rows.map(x=>x.host+','+(x.match?'EVET':'HAYIR')).join('\\n'),'text/csv');
-$('txt').onclick=()=>dl('domains.txt',rows.map(x=>x.host).join('\\n'),'text/plain');
-if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-</script></body></html>
+const $=id=>document.getElementById(id);
+let found=new Set(),matched=new Set();
+
+function getDomains(text){
+ const out=[];
+ const urls=text.match(/https?:\/\/[^\s"'<>]+/gi)||[];
+ urls.forEach(u=>{
+  try{out.push(new URL(u).hostname.toLowerCase())}catch(e){}
+ });
+ const words=text.split(/[\s,;]+/);
+ words.forEach(w=>{
+  w=w.trim().toLowerCase().replace(/^\*\./,'').replace(/\/.*$/,'');
+  if(/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(w))out.push(w);
+ });
+ return out;
+}
+
+function add(text){
+ getDomains(text).forEach(d=>found.add(d));
+ show();
+}
+
+function show(){
+ $('count').textContent='Bulunan domain: '+found.size+' | Eşleşen: '+matched.size;
+ $('results').textContent=[...found].sort().join('\n');
+}
+
+$('local').onclick=()=>{
+ const f=$('file').files[0];
+ if(!f){$('status').textContent='Önce dosya seçin.';return}
+ const r=new FileReader();
+ r.onload=()=>{
+  add(r.result);
+  $('status').textContent='Dosya tarandı.';
+ };
+ r.readAsText(f);
+};
+
+$('scan').onclick=async()=>{
+ const links=$('sources').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ if(!links.length){$('status').textContent='TXT bağlantısı girin.';return}
+ let ok=0,fail=0;
+ $('status').textContent='Kaynaklar taranıyor...';
+ for(const link of links){
+  try{
+   const response=await fetch(link);
+   if(!response.ok)throw Error('HTTP '+response.status);
+   add(await response.text());
+   ok++;
+  }catch(e){fail++}
+ }
+ $('status').textContent='Tarama tamamlandı. Başarılı: '+ok+' | Erişilemeyen: '+fail+'. Bazı kaynaklar CORS nedeniyle açılamayabilir.';
+};
+
+$('compare').onclick=()=>{
+ const list=new Set(getDomains($('domains').value));
+ matched=new Set([...found].filter(d=>list.has(d)));
+ $('results').textContent=matched.size?[...matched].sort().join('\n'):'Eşleşme bulunamadı.';
+ $('count').textContent='Eşleşen domain: '+matched.size;
+ $('status').textContent='Eşleştirme tamamlandı.';
+};
+
+function download(name,data,type){
+ const blob=new Blob([data],{type});
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download=name;
+ a.click();
+ URL.revokeObjectURL(a.href);
+}
+$('txt').onclick=()=>download('domain-sonuclari.txt',[...found].sort().join('\n'),'text/plain');
+$('csv').onclick=()=>download('domain-sonuclari.csv','domain\n'+[...found].sort().join('\n'),'text/csv');
+</script>
+</body>
+</html>
